@@ -1,0 +1,41 @@
+name: Build Diary EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract uploaded ZIP
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path . -Filter '*.zip' | Select-Object -First 1
+          if (-not $archive) {
+            throw "저장소 루트에서 ZIP 파일을 찾을 수 없습니다."
+          }
+          Expand-Archive -Path $archive.FullName -DestinationPath source -Force
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Windows EXE
+        run: dotnet publish source/DiaryApp.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o source/publish
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: diary-windows-x64
+          path: |
+            source/publish/나의일기장.exe
+            source/사용법.txt
